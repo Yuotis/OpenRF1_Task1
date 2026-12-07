@@ -1,0 +1,91 @@
+/**
+ ******************************************************************************
+ * @file    board_config.h
+ * @brief   OpenRF1 底盘任务一 —— 全部可调参数与引脚集中在这里
+ *
+ *  本文件是唯一需要你按实际情况修改的"参数表"：
+ *    - 轮径 / 减速比 / 编码器线数
+ *    - 速度 / 加速度上限
+ *    - 各轮方向与速度补偿（校准用）
+ *    - 电机口与轮子的对应关系
+ ******************************************************************************
+ */
+#ifndef __BOARD_CONFIG_H
+#define __BOARD_CONFIG_H
+
+#include "stm32f1xx_hal.h"
+
+/* ==================== 车辆 / 电机参数（按实测修改） ==================== */
+#define WHEEL_DIAMETER_MM       80.0f    /* 轮子直径 mm，量一下改这里 */
+#define GEAR_RATIO              45       /* 减速比 1:45 */
+#define ENCODER_LINES           13       /* 编码器线数：11 或 13，手转一圈数脉冲实测 */
+/* 输出轴每圈计数 = ENCODER_LINES * 4 * GEAR_RATIO */
+
+#define MAX_SPEED_MM_S          800.0f   /* 最大线速度 mm/s */
+#define MAX_ACCEL_MM_S2         2000.0f  /* 最大加速度 mm/s^2（斜坡斜率） */
+#define ROT_TERM_SCALE          1.0f     /* 旋转项缩放系数，按需调 */
+
+/* ==================== PWM ==================== */
+#define PWM_FREQ_HZ             20000U
+#define PWM_PERIOD              3599U    /* 72MHz / (3599+1) = 20kHz */
+#define PWM_MAX                 3599U
+#define MOTOR_DEADZONE          200U     /* 电机启动死区（占空比刻度），实测调小/调大 */
+
+/* ==================== 轮子 <-> 电机口 映射 ==================== */
+/* FL=左前 FR=右前 RL=左后 RR=右后
+ * 0=CN8(A)  1=CN9(B)  2=CN10(C)  3=CN11(D)
+ * 若插线顺序不同，改下面的数字即可 */
+#define IDX_FL  0
+#define IDX_FR  1
+#define IDX_RL  2
+#define IDX_RR  3
+
+/* 各轮方向校准：某个轮子转反了，把对应项改成 -1 */
+#define DIR_FL   1
+#define DIR_FR   1
+#define DIR_RL   1
+#define DIR_RR   1
+
+/* 各轮速度补偿系数（直线/横移校准用），1.0 = 不补偿，跑偏时微调（0.9~1.1） */
+#define TRIM_FL  1.0f
+#define TRIM_FR  1.0f
+#define TRIM_RL  1.0f
+#define TRIM_RR  1.0f
+
+/* 横移 / 旋转方向整体翻转（若左移变成右移、左转变成右转，改成 1） */
+#define INVERT_VY  0
+#define INVERT_W   0
+
+/* ==================== 电机口引脚（OpenRF1 原理图，勿改） ==================== */
+/* --- 电机 A (CN8)  : PWM PA8(TIM1_CH1) + PB0(TIM1_CH2N)，编码器 PA0/PA1 (TIM5) --- */
+#define M_A_PWM_CH_A   TIM_CHANNEL_1
+#define M_A_PWM_CH_B   TIM_CHANNEL_2    /* CH2N -> PB0 */
+/* --- 电机 B (CN9)  : PWM PC6/PC7 (TIM8_CH1/CH2)，编码器 PB6/PB7 (TIM4) --- */
+#define M_B_PWM_CH_A   TIM_CHANNEL_1
+#define M_B_PWM_CH_B   TIM_CHANNEL_2
+/* --- 电机 C (CN10) : PWM PC8/PC9 (TIM8_CH3/CH4)，编码器 PA6/PA7 (TIM3) --- */
+#define M_C_PWM_CH_A   TIM_CHANNEL_3
+#define M_C_PWM_CH_B   TIM_CHANNEL_4
+/* --- 电机 D (CN11) : PWM PA11(TIM1_CH4) + PB1(TIM1_CH3N)，编码器 PA15/PB3 (TIM2) --- */
+#define M_D_PWM_CH_A   TIM_CHANNEL_4
+#define M_D_PWM_CH_B   TIM_CHANNEL_3    /* CH3N -> PB1 */
+
+/* ==================== PS2 手柄（板上母座，勿改） ==================== */
+#define PS2_DAT_PORT  GPIOC
+#define PS2_DAT_PIN   GPIO_PIN_10        /* DI/DAT：输入 */
+#define PS2_CMD_PORT  GPIOC
+#define PS2_CMD_PIN   GPIO_PIN_11        /* DO/CMD：输出 */
+#define PS2_CLK_PORT  GPIOA
+#define PS2_CLK_PIN   GPIO_PIN_12        /* CLK：输出 */
+#define PS2_CS_PORT   GPIOD
+#define PS2_CS_PIN    GPIO_PIN_2         /* CS：输出（低有效） */
+
+/* ==================== 其他板载外设 ==================== */
+#define LED_PORT      GPIOC
+#define LED_PIN       GPIO_PIN_4         /* 工作灯，低电平点亮 */
+#define BUZZER_PORT   GPIOC
+#define BUZZER_PIN    GPIO_PIN_5         /* 蜂鸣器，高电平响 */
+#define KEY_PORT      GPIOB
+#define KEY_PIN       GPIO_PIN_2         /* 按键，低电平按下 */
+
+#endif /* __BOARD_CONFIG_H */

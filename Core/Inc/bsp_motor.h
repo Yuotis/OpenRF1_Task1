@@ -1,0 +1,17 @@
+/**
+ ******************************************************************************
+ * @file    bsp_motor.h
+ * @brief   四路电机 PWM 驱动（AT8236，符号-幅值方式）
+ ******************************************************************************
+ */
+#ifndef __BSP_MOTOR_H
+#define __BSP_MOTOR_H
+
+#include "board_config.h"
+
+void motor_init(void);
+/* duty 范围 [-PWM_MAX, +PWM_MAX]，正负表示方向 */
+void motor_set_duty(uint8_t idx, int32_t duty);
+void motor_all_stop(void);
+
+#endif /* __BSP_MOTOR_H */

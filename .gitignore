@@ -1,0 +1,32 @@
+# Keil MDK build outputs
+MDK-ARM/OpenRF1/
+MDK-ARM/DebugConfig/
+MDK-ARM/RTE/
+
+# Keil user/editor files
+*.uvoptx
+*.uvguix.*
+*.bak
+*.lnp
+*.htm
+*.map
+*.dep
+
+# Object / intermediate / output
+*.o
+*.d
+*.crf
+*.lst
+*.axf
+*.hex
+*.elf
+*.sct
+*.build_log.htm
+JLinkLog.txt
+JLinkSettings.ini
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
