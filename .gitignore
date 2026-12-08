@@ -22,6 +22,7 @@ MDK-ARM/RTE/
 *.elf
 *.sct
 *.build_log.htm
+*.log
 JLinkLog.txt
 JLinkSettings.ini
 

@@ -122,7 +122,10 @@ void motor_set_duty(uint8_t idx, int32_t duty)
   else       { mag = (uint32_t)(v); }
 
   if (mag > PWM_MAX) { mag = PWM_MAX; }
+#if !SPEED_LOOP_ENABLE
+  /* 死区只用于开环模式；PID 模式下小输出由积分自己补，强制死区反而会原地抖动 */
   if (mag != 0U && mag < MOTOR_DEADZONE) { mag = MOTOR_DEADZONE; }
+#endif
 
   if (v >= 0)
   {

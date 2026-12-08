@@ -8,6 +8,7 @@ four-wheel mecanum car with hall-encoder gear motors.
 - 4-channel motor PWM — on-board 4x AT8236 drivers, TIM1/TIM8, 20 kHz,
   sign-magnitude drive (forward / reverse)
 - 4-channel hall encoder speed measurement — TIM2/3/4/5 encoder mode, 4x counting
+- Per-wheel speed-loop PID (100 Hz, toggleable, anti-windup + output clamp)
 - Mecanum inverse kinematics + acceleration ramp + normalization
 - PS2 gamepad control (bit-banged SPI on board-mounted connector)
 - UART command line over the on-board CH340 (Type-C, 115200 8N1)
@@ -79,7 +80,7 @@ Connect to CN12 (4-pin: 3.3V / SWDIO / SWCLK / GND).
 | `R 600` | strafe right |
 | `T 300` | rotate left in place |
 | `S` | stop |
-| `V` | print battery voltage + actual wheel speeds |
+| `V` | print battery voltage + target/actual wheel speeds |
 | `P` | hand control back to the PS2 gamepad |
 
 ## PS2 Gamepad
@@ -111,6 +112,26 @@ Everything lives in `Core/Inc/board_config.h`:
 | Jerky start | adjust `MOTOR_DEADZONE` and `MAX_ACCEL_MM_S2` |
 | Reported speed wrong | measure `WHEEL_DIAMETER_MM` and `ENCODER_LINES` |
 
+## Speed-Loop PID
+
+Since v1.1 each wheel has its own speed loop. With `SPEED_LOOP_ENABLE = 1` the
+PWM is computed by a PID controller from the encoder feedback (`ref` vs `act`
+in the `V` output), so all four wheels really reach the commanded speed
+regardless of battery voltage and friction.
+
+Tuning (all in `board_config.h`):
+
+1. `KD = 0`, `KI = 0`, raise `KP` (default 2.0) until the wheel follows the
+   command, then back off slightly if it buzzes;
+2. Raise `KI` (default 0.05) to remove steady-state error
+   (e.g. commanded 500 but `act` stuck at 480); halve it if it overshoots;
+3. Keep `KD = 0` — encoder noise makes the D term jitter;
+4. `PID_INT_LIMIT` prevents integral windup (wheel stalled → no launch later).
+
+Set `SPEED_LOOP_ENABLE = 0` to fall back to the v1.0 open-loop behavior
+(ramp + trim). In PID mode `MOTOR_DEADZONE` is ignored (the integrator handles
+low speed), and `TRIM_xx` no longer applies.
+
 ## Known Pitfalls (handled in code, but worth knowing)
 
 1. **TIM1_CH2N/CH3N** — PB0/PB1 are complementary channels; they are started
@@ -139,6 +160,5 @@ OpenRF1_Task1/
 
 - Servo PWM (task 1 requirement): PC13/14/15 + PC0/1/2 via software PWM,
   add `bsp_servo.c` without touching existing modules;
-- Per-wheel speed-loop PID for straighter driving;
 - Task 2 (CAN stepper lead-screw): requires an external TJA1050 module on
   PB8/PB9 (trades two line-tracking inputs).

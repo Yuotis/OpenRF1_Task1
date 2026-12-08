@@ -31,6 +31,14 @@
 #define PWM_MAX                 3599U
 #define MOTOR_DEADZONE          200U     /* 电机启动死区（占空比刻度），实测调小/调大 */
 
+/* ==================== 速度环 PID ==================== */
+#define SPEED_LOOP_ENABLE       1       /* 1=速度闭环  0=开环(斜坡+trim) */
+#define KP_SPEED                2.0f    /* P：占空比 / (mm/s) 误差 */
+#define KI_SPEED                0.05f   /* I：占空比 / (mm 累积误差)，消除稳态误差 */
+#define KD_SPEED                0.0f    /* D：一般保持 0，编码器噪声大会抖 */
+#define PID_INT_LIMIT           1000.0f /* 积分限幅（防饱和），约 0.5 倍 PWM_MAX */
+#define PID_OUT_LIMIT           3599.0f /* 输出限幅 */
+
 /* ==================== 轮子 <-> 电机口 映射 ==================== */
 /* FL=左前 FR=右前 RL=左后 RR=右后
  * 0=CN8(A)  1=CN9(B)  2=CN10(C)  3=CN11(D)

@@ -61,7 +61,7 @@ int main(void)
 
   /* 开机提示 */
   printf("\r\n========================================\r\n");
-  printf("  OpenRF1 Task1: 4WD Mecanum + PS2\r\n");
+  printf("  OpenRF1 Task1: 4WD Mecanum + PS2 + PID\r\n");
   printf("  cmds: F/B/L/R/T <mm/s> | S stop | V status | P ps2\r\n");
   printf("========================================\r\n");
 
@@ -89,8 +89,8 @@ int main(void)
     /* 1kHz 底盘控制（斜坡 + 输出） */
     if ((uint32_t)(now - t1ms) >= 1U) { t1ms = now; chassis_tick(); }
 
-    /* 100Hz 测速 */
-    if ((uint32_t)(now - t10ms) >= 10U) { t10ms = now; encoder_update(10); }
+    /* 100Hz 测速 + 速度环 */
+    if ((uint32_t)(now - t10ms) >= 10U) { t10ms = now; encoder_update(10); chassis_speed_loop(); }
 
     /* 50Hz PS2 轮询 */
     if ((uint32_t)(now - t20ms) >= 20U)
@@ -207,8 +207,13 @@ static void print_status(void)
   /* 分压 100k/10k -> 1/11，换算成 mV 输出（避免 MicroLIB 不支持 %f） */
   bat_mv = (uint32_t)adc * 3300UL * 11UL / 4095UL;
 
-  printf("batt=%dmV  speed FL=%d FR=%d RL=%d RR=%d (mm/s)\r\n",
-         (int)bat_mv,
+  printf("batt=%dmV\r\n", (int)bat_mv);
+  printf("ref  FL=%d FR=%d RL=%d RR=%d (mm/s)\r\n",
+         (int)chassis_get_ref(IDX_FL),
+         (int)chassis_get_ref(IDX_FR),
+         (int)chassis_get_ref(IDX_RL),
+         (int)chassis_get_ref(IDX_RR));
+  printf("act  FL=%d FR=%d RL=%d RR=%d (mm/s)\r\n",
          (int)encoder_get_speed_mms(IDX_FL),
          (int)encoder_get_speed_mms(IDX_FR),
          (int)encoder_get_speed_mms(IDX_RL),
