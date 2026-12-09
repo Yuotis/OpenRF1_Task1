@@ -106,6 +106,11 @@ void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *htim)
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
 
+    /* PA15/PB3 默认是 JTDI/JTDO，必须：
+       1) SWJ_NOJTAG 释放引脚（HAL_MspInit 已做）
+       2) TIM2 部分重映射 1，把 CH1/CH2 从 PA0/PA1 挪到 PA15/PB3 */
+    __HAL_AFIO_REMAP_TIM2_PARTIAL_1();
+
     g.Pin = GPIO_PIN_15;                 /* PA15 = TIM2_CH1 */
     HAL_GPIO_Init(GPIOA, &g);
     g.Pin = GPIO_PIN_3;                  /* PB3  = TIM2_CH2 */

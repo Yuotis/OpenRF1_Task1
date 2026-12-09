@@ -45,6 +45,9 @@ static uint8_t  rx_byte;
 
 static uint8_t ps2_enabled = 1;   /* 1=PS2 接管 */
 static uint8_t gear        = 0;   /* 0=低速 1=高速 */
+static uint8_t direct_mode = 0;   /* 1=直接电机模式（诊断用，绕过底盘） */
+static volatile uint32_t dbg_1k = 0;   /* 1kHz 任务执行次数 */
+static volatile uint32_t dbg_100 = 0;  /* 100Hz 任务执行次数 */
 
 int main(void)
 {
@@ -73,6 +76,29 @@ int main(void)
   /* 启动串口接收中断 */
   HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
 
+  /* 诊断：打印定时器状态，确认 PWM/编码器外设配置 */
+  printf("TIM1 CR1=%X BDTR=%X CCER=%X CNT=%u\r\n",
+         (unsigned)TIM1->CR1, (unsigned)TIM1->BDTR,
+         (unsigned)TIM1->CCER, (unsigned)TIM1->CNT);
+  printf("TIM8 CR1=%X BDTR=%X CCER=%X CNT=%u\r\n",
+         (unsigned)TIM8->CR1, (unsigned)TIM8->BDTR,
+         (unsigned)TIM8->CCER, (unsigned)TIM8->CNT);
+  printf("ENC  T2=%d T3=%d T4=%d T5=%d\r\n",
+         (int)(int16_t)TIM2->CNT, (int)(int16_t)TIM3->CNT,
+         (int)(int16_t)TIM4->CNT, (int)(int16_t)TIM5->CNT);
+  printf("T2 CR1=%X SMCR=%X CCMR1=%X CCER=%X\r\n",
+         (unsigned)TIM2->CR1, (unsigned)TIM2->SMCR,
+         (unsigned)TIM2->CCMR1, (unsigned)TIM2->CCER);
+  printf("T3 CR1=%X SMCR=%X CCMR1=%X CCER=%X\r\n",
+         (unsigned)TIM3->CR1, (unsigned)TIM3->SMCR,
+         (unsigned)TIM3->CCMR1, (unsigned)TIM3->CCER);
+  printf("T4 CR1=%X SMCR=%X CCMR1=%X CCER=%X\r\n",
+         (unsigned)TIM4->CR1, (unsigned)TIM4->SMCR,
+         (unsigned)TIM4->CCMR1, (unsigned)TIM4->CCER);
+  printf("T5 CR1=%X SMCR=%X CCMR1=%X CCER=%X\r\n",
+         (unsigned)TIM5->CR1, (unsigned)TIM5->SMCR,
+         (unsigned)TIM5->CCMR1, (unsigned)TIM5->CCER);
+
   uint32_t t1ms   = HAL_GetTick();
   uint32_t t10ms  = HAL_GetTick();
   uint32_t t20ms  = HAL_GetTick();
@@ -86,11 +112,11 @@ int main(void)
   {
     uint32_t now = HAL_GetTick();
 
-    /* 1kHz 底盘控制（斜坡 + 输出） */
-    if ((uint32_t)(now - t1ms) >= 1U) { t1ms = now; chassis_tick(); }
+    /* 1kHz 底盘控制（斜坡 + 输出），直接模式时绕过 */
+    if ((uint32_t)(now - t1ms) >= 1U) { t1ms = now; dbg_1k++; if (!direct_mode) { chassis_tick(); } }
 
     /* 100Hz 测速 + 速度环 */
-    if ((uint32_t)(now - t10ms) >= 10U) { t10ms = now; encoder_update(10); chassis_speed_loop(); }
+    if ((uint32_t)(now - t10ms) >= 10U) { t10ms = now; dbg_100++; encoder_update(10); if (!direct_mode) { chassis_speed_loop(); } }
 
     /* 50Hz PS2 轮询 */
     if ((uint32_t)(now - t20ms) >= 20U)
@@ -181,8 +207,150 @@ static void process_command(char *line)
     case 'L': case 'l': chassis_set_command(0,  speed, 0); break;  /* 左移 */
     case 'R': case 'r': chassis_set_command(0, -speed, 0); break;  /* 右移 */
     case 'T': case 't': chassis_set_command(0, 0,  speed); break;  /* 左转 */
-    case 'S': case 's': chassis_stop(); break;
+    case 'S': case 's': direct_mode = 0; chassis_stop(); break;
     case 'V': case 'v': print_status(); break;
+    case 'E': case 'e':   /* 诊断：打印四路编码器原始计数 */
+      printf("enc FL=%d FR=%d RL=%d RR=%d\r\n",
+             (int)encoder_get_count(IDX_FL), (int)encoder_get_count(IDX_FR),
+             (int)encoder_get_count(IDX_RL), (int)encoder_get_count(IDX_RR));
+      break;
+    case 'M': case 'm':   /* 诊断：直接给某路电机占空比，绕过底盘 */
+    {
+      char *q = p;
+      int idx = atoi(q);
+      while (*q >= '0' && *q <= '9') { q++; }
+      while (*q == ' ') { q++; }
+      int duty = atoi(q);
+      if (idx < 0) { idx = 0; }
+      if (idx > 3) { idx = 3; }
+      if (duty >  (int)PWM_MAX) { duty =  (int)PWM_MAX; }
+      if (duty < -(int)PWM_MAX) { duty = -(int)PWM_MAX; }
+      direct_mode = 1;
+      motor_all_stop();
+      motor_set_duty((uint8_t)idx, duty);
+      printf("[direct] M%d duty=%d\r\n", idx, duty);
+      break;
+    }
+    case 'N': case 'n':   /* 诊断：互补驱动某路电机（两个输入都出 PWM） */
+    {
+      char *q = p;
+      int idx = atoi(q);
+      while (*q >= '0' && *q <= '9') { q++; }
+      while (*q == ' ') { q++; }
+      int duty = atoi(q);
+      if (idx < 0) { idx = 0; }
+      if (idx > 3) { idx = 3; }
+      if (duty > (int)PWM_MAX) { duty = (int)PWM_MAX; }
+      if (duty < 0) { duty = 0; }
+      direct_mode = 1;
+      motor_all_stop();
+      motor_set_comp((uint8_t)idx, duty);
+      printf("[comp] N%d duty=%d\r\n", idx, duty);
+      break;
+    }
+    case 'K': case 'k':   /* 诊断：对调方向驱动（验证 IN/OUT 对应） */
+    {
+      char *q = p;
+      int idx = atoi(q);
+      while (*q >= '0' && *q <= '9') { q++; }
+      while (*q == ' ') { q++; }
+      int duty = atoi(q);
+      if (idx < 0) { idx = 0; }
+      if (idx > 3) { idx = 3; }
+      if (duty >  (int)PWM_MAX) { duty =  (int)PWM_MAX; }
+      if (duty < -(int)PWM_MAX) { duty = -(int)PWM_MAX; }
+      direct_mode = 1;
+      motor_all_stop();
+      motor_set_duty_swap((uint8_t)idx, duty);
+      printf("[swap] K%d duty=%d\r\n", idx, duty);
+      break;
+    }
+    case 'Z': case 'z':   /* 自动诊断：按"蜂鸣次数"标记每一段，B 电机测试 */
+    {
+      direct_mode = 1;
+      motor_all_stop();
+      printf("[Z] start\r\n");
+      for (int v = 0; v < 3; v++)
+      {
+        /* 蜂鸣 v+1 声，标记第 v+1 段 */
+        for (int b = 0; b <= v; b++)
+        {
+          HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_SET);
+          HAL_Delay(120);
+          HAL_GPIO_WritePin(BUZZER_PORT, BUZZER_PIN, GPIO_PIN_RESET);
+          HAL_Delay(180);
+        }
+        HAL_Delay(300);
+        if (v == 0)      { motor_set_duty(1,  1500); }
+        else if (v == 1) { motor_set_duty(1, -1500); }
+        else             { motor_set_comp(1,  1200); }
+        printf("[Z] variant %d drive 2.5s\r\n", v + 1);
+        HAL_Delay(2500);
+        motor_all_stop();
+        HAL_Delay(900);
+      }
+      direct_mode = 0;
+      printf("[Z] done\r\n");
+      break;
+    }
+    case 'Y': case 'y':   /* 诊断：打印编码器引脚实时电平 + GPIO 模式寄存器 */
+      printf("IDR PA=%04X PB=%04X PC=%04X\r\n",
+             (unsigned)GPIOA->IDR, (unsigned)GPIOB->IDR, (unsigned)GPIOC->IDR);
+      printf("CRL PA=%08X PB=%08X CRH PA=%08X PB=%08X\r\n",
+             (unsigned)GPIOA->CRL, (unsigned)GPIOB->CRL,
+             (unsigned)GPIOA->CRH, (unsigned)GPIOB->CRH);
+      printf("TICKS 1k=%u 100=%u cnt=%d/%d/%d/%d spd=%d/%d/%d/%d\r\n",
+             (unsigned)dbg_1k, (unsigned)dbg_100,
+             (int)encoder_get_count(0), (int)encoder_get_count(1),
+             (int)encoder_get_count(2), (int)encoder_get_count(3),
+             (int)encoder_get_speed_mms(0), (int)encoder_get_speed_mms(1),
+             (int)encoder_get_speed_mms(2), (int)encoder_get_speed_mms(3));
+      printf("CCR T8=%u/%u/%u/%u T1=%u/%u/%u/%u\r\n",
+             (unsigned)TIM8->CCR1, (unsigned)TIM8->CCR2, (unsigned)TIM8->CCR3, (unsigned)TIM8->CCR4,
+             (unsigned)TIM1->CCR1, (unsigned)TIM1->CCR2, (unsigned)TIM1->CCR3, (unsigned)TIM1->CCR4);
+      break;
+    case 'J': case 'j':   /* 诊断：把四个编码器计数器置为 1000，便于观察是否在计数 */
+      TIM2->CNT = 1000U;
+      TIM3->CNT = 1000U;
+      TIM4->CNT = 1000U;
+      TIM5->CNT = 1000U;
+      printf("CNT set to 1000: T2=%u T3=%u T4=%u T5=%u\r\n",
+             (unsigned)TIM2->CNT, (unsigned)TIM3->CNT,
+             (unsigned)TIM4->CNT, (unsigned)TIM5->CNT);
+      break;
+    case 'G': case 'g':   /* 诊断：PB0 高、PB1 低（普通 GPIO），验证 C 口通路 */
+    {
+      GPIO_InitTypeDef g = {0};
+      direct_mode = 1;
+      motor_all_stop();
+      g.Mode  = GPIO_MODE_OUTPUT_PP;
+      g.Speed = GPIO_SPEED_FREQ_HIGH;
+      g.Pull  = GPIO_NOPULL;
+      g.Pin   = GPIO_PIN_0;
+      HAL_GPIO_Init(GPIOB, &g);
+      g.Pin   = GPIO_PIN_1;
+      HAL_GPIO_Init(GPIOB, &g);
+      HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_SET);
+      HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, GPIO_PIN_RESET);
+      printf("[G] PB0=H PB1=L 2s\r\n");
+      HAL_Delay(2000);
+      HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_RESET);
+      HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, GPIO_PIN_RESET);
+      g.Mode = GPIO_MODE_AF_PP;
+      g.Pin  = GPIO_PIN_0;
+      HAL_GPIO_Init(GPIOB, &g);
+      g.Pin  = GPIO_PIN_1;
+      HAL_GPIO_Init(GPIOB, &g);
+      direct_mode = 0;
+      printf("[G] done\r\n");
+      break;
+    }
+    case 'C': case 'c':   /* 回到底盘模式 */
+      direct_mode = 0;
+      motor_all_stop();
+      chassis_stop();
+      printf("[chassis mode]\r\n");
+      break;
     default: break;
   }
 }

@@ -17,7 +17,7 @@
 
 /* ==================== 车辆 / 电机参数（按实测修改） ==================== */
 #define WHEEL_DIAMETER_MM       80.0f    /* 轮子直径 mm，量一下改这里 */
-#define GEAR_RATIO              45       /* 减速比 1:45 */
+#define GEAR_RATIO              30       /* 减速比 1:30（友辉 JGB520 手册），铭牌为准 */
 #define ENCODER_LINES           13       /* 编码器线数：11 或 13，手转一圈数脉冲实测 */
 /* 输出轴每圈计数 = ENCODER_LINES * 4 * GEAR_RATIO */
 
@@ -33,10 +33,11 @@
 
 /* ==================== 速度环 PID ==================== */
 #define SPEED_LOOP_ENABLE       1       /* 1=速度闭环  0=开环(斜坡+trim) */
-#define KP_SPEED                2.0f    /* P：占空比 / (mm/s) 误差 */
-#define KI_SPEED                0.05f   /* I：占空比 / (mm 累积误差)，消除稳态误差 */
+#define KP_SPEED                2.5f    /* P：占空比 / (mm/s) 误差 */
+#define KI_SPEED                0.35f   /* I：占空比 / (mm 累积误差) */
 #define KD_SPEED                0.0f    /* D：一般保持 0，编码器噪声大会抖 */
-#define PID_INT_LIMIT           1000.0f /* 积分限幅（防饱和），约 0.5 倍 PWM_MAX */
+#define FF_SPEED                0.80f   /* 前馈系数：先给基础占空比，PID 修正 */
+#define PID_INT_LIMIT           1500.0f /* 积分限幅（防饱和） */
 #define PID_OUT_LIMIT           3599.0f /* 输出限幅 */
 
 /* ==================== 轮子 <-> 电机口 映射 ==================== */
@@ -54,29 +55,30 @@
 #define DIR_RL   1
 #define DIR_RR   1
 
-/* 各轮速度补偿系数（直线/横移校准用），1.0 = 不补偿，跑偏时微调（0.9~1.1） */
-#define TRIM_FL  1.0f
-#define TRIM_FR  1.0f
-#define TRIM_RL  1.0f
-#define TRIM_RR  1.0f
+/* 各轮速度补偿系数（FF 前馈与开环共用）：实测初值，换电机/换电池后重调 */
+#define TRIM_FL  1.55f
+#define TRIM_FR  1.50f
+#define TRIM_RL  0.80f
+#define TRIM_RR  1.40f
 
 /* 横移 / 旋转方向整体翻转（若左移变成右移、左转变成右转，改成 1） */
 #define INVERT_VY  0
 #define INVERT_W   0
 
-/* ==================== 电机口引脚（OpenRF1 原理图，勿改） ==================== */
-/* --- 电机 A (CN8)  : PWM PA8(TIM1_CH1) + PB0(TIM1_CH2N)，编码器 PA0/PA1 (TIM5) --- */
+/* ==================== 电机口引脚（OpenRF1 原理图实测，勿改） ==================== */
+/* 6P 口线序：1=M-  2=5V  3=A  4=B  5=GND  6=M+（松甲官方手册） */
+/* --- 电机 A (CN8)  : PWM PC6/PC7 (TIM8_CH1/CH2)，编码器 PA0/PA1 (TIM5) --- */
 #define M_A_PWM_CH_A   TIM_CHANNEL_1
-#define M_A_PWM_CH_B   TIM_CHANNEL_2    /* CH2N -> PB0 */
-/* --- 电机 B (CN9)  : PWM PC6/PC7 (TIM8_CH1/CH2)，编码器 PB6/PB7 (TIM4) --- */
-#define M_B_PWM_CH_A   TIM_CHANNEL_1
-#define M_B_PWM_CH_B   TIM_CHANNEL_2
-/* --- 电机 C (CN10) : PWM PC8/PC9 (TIM8_CH3/CH4)，编码器 PA6/PA7 (TIM3) --- */
-#define M_C_PWM_CH_A   TIM_CHANNEL_3
-#define M_C_PWM_CH_B   TIM_CHANNEL_4
-/* --- 电机 D (CN11) : PWM PA11(TIM1_CH4) + PB1(TIM1_CH3N)，编码器 PA15/PB3 (TIM2) --- */
-#define M_D_PWM_CH_A   TIM_CHANNEL_4
-#define M_D_PWM_CH_B   TIM_CHANNEL_3    /* CH3N -> PB1 */
+#define M_A_PWM_CH_B   TIM_CHANNEL_2
+/* --- 电机 B (CN9)  : PWM PC8/PC9 (TIM8_CH3/CH4)，编码器 PB6/PB7 (TIM4) --- */
+#define M_B_PWM_CH_A   TIM_CHANNEL_3
+#define M_B_PWM_CH_B   TIM_CHANNEL_4
+/* --- 电机 C (CN10) : PWM PB0/PB1 (TIM1_CH2N/CH3N)，编码器 PA6/PA7 (TIM3) --- */
+#define M_C_PWM_CH_A   TIM_CHANNEL_2    /* CH2N -> PB0 */
+#define M_C_PWM_CH_B   TIM_CHANNEL_3    /* CH3N -> PB1 */
+/* --- 电机 D (CN11) : PWM PA8/PA11 (TIM1_CH1/CH4)，编码器 PA15/PB3 (TIM2) --- */
+#define M_D_PWM_CH_A   TIM_CHANNEL_1
+#define M_D_PWM_CH_B   TIM_CHANNEL_4
 
 /* ==================== PS2 手柄（板上母座，勿改） ==================== */
 #define PS2_DAT_PORT  GPIOC

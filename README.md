@@ -132,18 +132,37 @@ Set `SPEED_LOOP_ENABLE = 0` to fall back to the v1.0 open-loop behavior
 (ramp + trim). In PID mode `MOTOR_DEADZONE` is ignored (the integrator handles
 low speed), and `TRIM_xx` no longer applies.
 
-## Known Pitfalls (handled in code, but worth knowing)
+## Hardware Findings, Verified on the Real Board
 
-1. **TIM1_CH2N/CH3N** — PB0/PB1 are complementary channels; they are started
-   with `HAL_TIMEx_PWMN_Start`, plain PWM start would output nothing.
-2. **PA15/PB3 are JTAG pins** — released by `SWJ_NOJTAG()` in `HAL_MspInit`;
-   SWD download still works.
-3. **Encoder 5 V level** — connector pin 3 is 5 V and A/B go to PA0/PA1 and
-   PA6/PA7, which are **not 5 V tolerant**. If the encoder outputs 5 V, power
-   the encoder from 3.3 V instead (most hall encoders accept it) or add level
-   shifting. PB6/PB7 and PA15/PB3 are 5 V tolerant.
-4. The 3.5 A input fuse and per-driver current limit mean you should not slam
-   all four motors to full duty at once.
+1. **AT8236 needs locked anti-phase drive** — driving only one input (the other
+   held low) does not turn the motor; both inputs must switch (one high while
+   the other is low). `motor_set_duty()` does this automatically.
+2. **TIM1 CH2N/CH3N (PB0/PB1) never output** even with `CC2NE/CC3NE` set and
+   MOE = 1 (verified by register dumps and a plain-GPIO test). The C port is
+   therefore driven by a **software PWM on PB0/PB1** (2 kHz, 100 steps, TIM6
+   interrupt). Ports A/B/D use hardware PWM normally.
+3. **Encoder counters stayed 0 because `htim->Init` was never filled** —
+   `HAL_TIM_Encoder_Init()` calls `TIM_Base_SetConfig(htim->Init)`; with
+   ARR = 0 the counter cannot count. Fixed by setting `Period = 0xFFFF` etc.
+4. **PA15/PB3 are JTAG pins** — both `SWJ_NOJTAG()` and
+   `__HAL_AFIO_REMAP_TIM2_PARTIAL_1()` are required.
+5. **Motor/encoder connector order** (board side, per the vendor manual):
+   `1 = M-  2 = 5V  3 = A  4 = B  5 = GND  6 = M+`. Third-party motor cables
+   may use a different order — verify before plugging in.
+6. Supply: 12 V / 5 A or more (or a 3S pack). A 1.5 A bench adapter sags to
+   ~9 V and stalls the motors when all four run.
+
+## Diagnostic Commands
+
+| Command | Meaning |
+|---|---|
+| `M <0-3> <duty>` | drive one motor directly (sign-magnitude), duty ±3599 |
+| `N <0-3> <duty>` | drive one motor with complementary PWM |
+| `K <0-3> <duty>` | same as `M` with channels swapped |
+| `G` | drive PB0 high / PB1 low for 2 s (C-port path test) |
+| `J` | preset all encoder counters to 1000 |
+| `E` | print raw encoder counts |
+| `Y` | dump IDR / GPIO CRL+CRH / task counters / CCR registers |
 
 ## Directory Layout
 

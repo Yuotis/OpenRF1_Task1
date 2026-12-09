@@ -32,9 +32,7 @@ static float cmd_w;     /* 旋转项 */
 static float ref[4];    /* 斜坡后的各轮目标速度 mm/s（PID 的参考输入） */
 static float tgt[4];    /* 混控+归一化后的即时目标 */
 
-#if !SPEED_LOOP_ENABLE
 static const float trim[4] = { TRIM_FL, TRIM_FR, TRIM_RL, TRIM_RR };
-#endif
 
 /* PID 状态（每轮一组） */
 static float pid_integral[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -152,6 +150,9 @@ void chassis_speed_loop(void)
     pid_prev_err[i] = err;
 
     float out = KP_SPEED * err + KI_SPEED * pid_integral[i] + KD_SPEED * deriv;
+
+    /* 前馈：按目标速度先给基础占空比，克服静摩擦、加快响应；trim 做每轮标定 */
+    out += ref[i] / MAX_SPEED_MM_S * (float)PWM_MAX * FF_SPEED * trim[i];
 
     if (out >  PID_OUT_LIMIT) { out =  PID_OUT_LIMIT; }
     if (out < -PID_OUT_LIMIT) { out = -PID_OUT_LIMIT; }

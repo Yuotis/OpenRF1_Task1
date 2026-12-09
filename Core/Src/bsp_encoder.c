@@ -32,6 +32,18 @@ void encoder_init(void)
   htim4.Instance = TIM4;
   htim5.Instance = TIM5;
 
+  /* 关键：HAL_TIM_Encoder_Init 内部会调用 TIM_Base_SetConfig(htim->Init)，
+     必须先把时基字段填好，否则 ARR=0，计数器永远固定在 0 */
+  for (int i = 0; i < 4; i++)
+  {
+    enc_htim[i]->Init.Prescaler         = 0;
+    enc_htim[i]->Init.CounterMode       = TIM_COUNTERMODE_UP;
+    enc_htim[i]->Init.Period            = 0xFFFF;
+    enc_htim[i]->Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
+    enc_htim[i]->Init.RepetitionCounter = 0;
+    enc_htim[i]->Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  }
+
   s.EncoderMode   = TIM_ENCODERMODE_TI12;       /* A/B 双相，四倍频 */
   s.IC1Polarity   = TIM_ICPOLARITY_RISING;
   s.IC1Selection  = TIM_ICSELECTION_DIRECTTI;
