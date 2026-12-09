@@ -187,6 +187,9 @@ void motor_set_duty(uint8_t idx, int32_t duty)
       if (v < 0 && v > -1800) { v = -1800; }
       int32_t a = ((int32_t)PWM_MAX + v) / 2;
       int32_t b = ((int32_t)PWM_MAX - v) / 2;
+#if SOFT_PIN_SWAP
+      { int32_t t = a; a = b; b = t; }
+#endif
       soft_cmp_a = (uint8_t)((a * (int32_t)SOFT_STEPS) / (int32_t)PWM_MAX);
       soft_cmp_b = (uint8_t)((b * (int32_t)SOFT_STEPS) / (int32_t)PWM_MAX);
     }

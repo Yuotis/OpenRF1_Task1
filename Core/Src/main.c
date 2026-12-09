@@ -351,7 +351,21 @@ static void process_command(char *line)
       if (n < 0) { n = 0; }
       if (n > 15) { n = 15; }
       TIM3->CCMR1 = (TIM3->CCMR1 & ~((uint32_t)0xFFU << 4)) | ((uint32_t)n << 4) | ((uint32_t)n << 12);
-      printf("[I] TIM3 filter=%d\r\n", n);
+      TIM5->CCMR1 = (TIM5->CCMR1 & ~((uint32_t)0xFFU << 4)) | ((uint32_t)n << 4) | ((uint32_t)n << 12);
+      printf("[I] TIM3/TIM5 filter=%d\r\n", n);
+      break;
+    }
+    case 'Q': case 'q':   /* set trim online: Q <0-3> <trim*100> */
+    {
+      char *q = p;
+      int idx = atoi(q);
+      while (*q >= '0' && *q <= '9') { q++; }
+      while (*q == ' ') { q++; }
+      int v = atoi(q);
+      if (idx < 0) { idx = 0; }
+      if (idx > 3) { idx = 3; }
+      chassis_set_trim((uint8_t)idx, (float)v / 100.0f);
+      printf("[Q] trim[%d]=%d.%02d\r\n", idx, v/100, v%100);
       break;
     }
     case 'C': case 'c':   /* 回到底盘模式 */

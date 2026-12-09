@@ -32,7 +32,7 @@ static float cmd_w;     /* 旋转项 */
 static float ref[4];    /* 斜坡后的各轮目标速度 mm/s（PID 的参考输入） */
 static float tgt[4];    /* 混控+归一化后的即时目标 */
 
-static const float trim[4] = { TRIM_FL, TRIM_FR, TRIM_RL, TRIM_RR };
+static float trim[4] = { TRIM_FL, TRIM_FR, TRIM_RL, TRIM_RR };
 
 /* PID 状态（每轮一组） */
 static float pid_integral[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -140,6 +140,10 @@ void chassis_tick(void)
 /* 每轮是否使用速度环：C 口编码器只有一相有效，方向无法解出，改用开环 */
 static const uint8_t use_pid[4] = { USE_PID_FL, USE_PID_FR, USE_PID_RL, USE_PID_RR };
 
+/* 编码器读数方向补偿（正/反向分别放大） */
+static const float meas_pos[4] = { MEAS_SCALE_POS_FL, MEAS_SCALE_POS_FR, MEAS_SCALE_POS_RL, MEAS_SCALE_POS_RR };
+static const float meas_neg[4] = { MEAS_SCALE_NEG_FL, MEAS_SCALE_NEG_FR, MEAS_SCALE_NEG_RL, MEAS_SCALE_NEG_RR };
+
 void chassis_speed_loop(void)
 {
 #if SPEED_LOOP_ENABLE
@@ -157,14 +161,23 @@ void chassis_speed_loop(void)
       continue;
     }
 
+    /* A 口（FL）正向编码器不可靠：正向按前馈开环驱动，反向仍闭环 */
+    if (i == IDX_FL && ref[i] > 0.0f)
+    {
+      float duty = ref[i] / MAX_SPEED_MM_S * (float)PWM_MAX * FF_SPEED * trim[i];
+      if (duty > (float)PWM_MAX) { duty = (float)PWM_MAX; }
+      motor_set_duty(i, (int32_t)duty);
+      pid_integral[i] = 0.0f;
+      continue;
+    }
+
     /* 单相编码器轮（C 口）：闭环在转速绝对值上，方向由指令符号决定 */
     if (i == IDX_RL)
     {
       float target = (ref[i] < 0.0f) ? -ref[i] : ref[i];
       float meas   = encoder_get_speed_mms(i);
       if (meas < 0.0f) { meas = -meas; }
-      /* 该路正反向计数比例不同（实测约 1.9 倍），按方向补偿 */
-      meas *= (ref[i] >= 0.0f) ? 0.54f : 1.00f;
+      meas *= (ref[i] >= 0.0f) ? meas_pos[i] : meas_neg[i];
 
       float err = target - meas;
       pid_integral[i] += err * dt;
@@ -182,6 +195,8 @@ void chassis_speed_loop(void)
       continue;
     }
     float now = encoder_get_speed_mms(i);
+    /* 按运动方向补偿实测值（部分编码器正反向计数比例不同） */
+    now *= (ref[i] >= 0.0f) ? meas_pos[i] : meas_neg[i];
     float err = ref[i] - now;
 
     /* 积分 + 限幅（轮子被卡住时防止积分爆炸） */
@@ -210,4 +225,13 @@ float chassis_get_ref(uint8_t idx)
 {
   if (idx >= 4) { return 0.0f; }
   return ref[idx];
+}
+
+/* 运行时设置某轮前馈补偿（0.5~3.0），便于在线标定 */
+void chassis_set_trim(uint8_t idx, float v)
+{
+  if (idx >= 4) { return; }
+  if (v < 0.2f) { v = 0.2f; }
+  if (v > 3.0f) { v = 3.0f; }
+  trim[idx] = v;
 }

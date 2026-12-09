@@ -56,16 +56,16 @@ void encoder_init(void)
 
   for (int i = 0; i < 4; i++)
   {
-    /* C 口（TIM3，RL）用中等输入滤波（4），高速时抑制毛刺但保留边沿 */
-    if (enc_htim[i]->Instance == TIM3)
+    /* A 口（TIM5）正向信号质量差，用更强的滤波；其余用 4 */
+    if (enc_htim[i]->Instance == TIM5)
     {
-      s.IC1Filter = 4U;
-      s.IC2Filter = 4U;
+      s.IC1Filter = 12U;
+      s.IC2Filter = 12U;
     }
     else
     {
-      s.IC1Filter = 0U;
-      s.IC2Filter = 0U;
+      s.IC1Filter = 4U;
+      s.IC2Filter = 4U;
     }
     if (HAL_TIM_Encoder_Init(enc_htim[i], &s) != HAL_OK)
     {

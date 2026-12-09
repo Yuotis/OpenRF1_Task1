@@ -24,5 +24,6 @@ void chassis_stop(void);
 void chassis_tick(void);         /* 1kHz */
 void chassis_speed_loop(void);   /* 100Hz，速度闭环 */
 float chassis_get_ref(uint8_t idx);   /* 调试：当前目标速度 mm/s */
+void  chassis_set_trim(uint8_t idx, float v);  /* 运行时设置前馈补偿 */
 
 #endif /* __CHASSIS_H */
