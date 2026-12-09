@@ -36,9 +36,15 @@
 #define KP_SPEED                2.5f    /* P：占空比 / (mm/s) 误差 */
 #define KI_SPEED                0.35f   /* I：占空比 / (mm 累积误差) */
 #define KD_SPEED                0.0f    /* D：一般保持 0，编码器噪声大会抖 */
-#define FF_SPEED                0.80f   /* 前馈系数：先给基础占空比，PID 修正 */
+#define FF_SPEED                1.00f   /* 前馈系数：先给基础占空比，PID 修正 */
 #define PID_INT_LIMIT           1500.0f /* 积分限幅（防饱和） */
 #define PID_OUT_LIMIT           3599.0f /* 输出限幅 */
+
+/* 每轮是否使用速度闭环（0 = 开环，仅前馈） */
+#define USE_PID_FL  1
+#define USE_PID_FR  1
+#define USE_PID_RL  0     /* C 口编码器只有单相，方向无法判定，用开环 */
+#define USE_PID_RR  1
 
 /* ==================== 轮子 <-> 电机口 映射 ==================== */
 /* FL=左前 FR=右前 RL=左后 RR=右后
@@ -51,14 +57,14 @@
 
 /* 各轮方向校准：某个轮子转反了，把对应项改成 -1 */
 #define DIR_FL   1
-#define DIR_FR   1
-#define DIR_RL   1
+#define DIR_FR   -1     /* B 口电机线/驱动极性相反 */
+#define DIR_RL   -1     /* C 口（开环）方向相反 */
 #define DIR_RR   1
 
 /* 各轮速度补偿系数（FF 前馈与开环共用）：实测初值，换电机/换电池后重调 */
 #define TRIM_FL  1.10f
 #define TRIM_FR  1.05f
-#define TRIM_RL  2.20f   /* C 口为 5kHz 软件 PWM，转矩偏低，加大补偿 */
+#define TRIM_RL  3.00f   /* C 口为 5kHz 软件 PWM，按实测重标定 */
 #define TRIM_RR  1.15f
 
 /* 横移 / 旋转方向整体翻转（若左移变成右移、左转变成右转，改成 1） */

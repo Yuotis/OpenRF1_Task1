@@ -138,7 +138,7 @@ void chassis_tick(void)
  *        err = ref - 实测速度；输出限幅 + 积分限幅（防饱和）
  */
 /* 每轮是否使用速度环：C 口编码器只有一相有效，方向无法解出，改用开环 */
-static const uint8_t use_pid[4] = { 1, 1, 0, 1 };
+static const uint8_t use_pid[4] = { USE_PID_FL, USE_PID_FR, USE_PID_RL, USE_PID_RR };
 
 void chassis_speed_loop(void)
 {

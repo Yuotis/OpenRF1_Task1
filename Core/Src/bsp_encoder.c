@@ -66,8 +66,12 @@ void encoder_init(void)
 
 int32_t encoder_get_count(uint8_t idx)
 {
+  int32_t v;
   if (idx >= 4) { return 0; }
-  return (int32_t)(int16_t)__HAL_TIM_GET_COUNTER(enc_htim[idx]);
+  v = (int32_t)(int16_t)__HAL_TIM_GET_COUNTER(enc_htim[idx]);
+  /* B 口（FR）电机与编码器同向反装，读数取负与驱动方向配套 */
+  if (idx == 1) { v = -v; }
+  return v;
 }
 
 void encoder_update(uint16_t dt_ms)
