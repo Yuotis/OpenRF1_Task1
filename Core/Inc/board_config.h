@@ -52,7 +52,7 @@
 /* 各轮方向校准：某个轮子转反了，把对应项改成 -1 */
 #define DIR_FL   1
 #define DIR_FR   1
-#define DIR_RL   -1     /* C 口驱动极性相反 */
+#define DIR_RL   1
 #define DIR_RR   1
 
 /* 各轮速度补偿系数（FF 前馈与开环共用）：实测初值，换电机/换电池后重调 */
