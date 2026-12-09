@@ -207,7 +207,7 @@ static void process_command(char *line)
     case 'L': case 'l': chassis_set_command(0,  speed, 0); break;  /* 左移 */
     case 'R': case 'r': chassis_set_command(0, -speed, 0); break;  /* 右移 */
     case 'T': case 't': chassis_set_command(0, 0,  speed); break;  /* 左转 */
-    case 'S': case 's': direct_mode = 0; chassis_stop(); break;
+    case 'S': case 's': direct_mode = 0; chassis_stop(); motor_all_stop(); break;
     case 'V': case 'v': print_status(); break;
     case 'E': case 'e':   /* 诊断：打印四路编码器原始计数 */
       printf("enc FL=%d FR=%d RL=%d RR=%d\r\n",

@@ -70,6 +70,13 @@ void chassis_set_command(float vx_mms, float vy_mms, float w_mms)
 void chassis_stop(void)
 {
   chassis_set_command(0.0f, 0.0f, 0.0f);
+
+  /* 停车时清 PID 状态，否则积分残留会让轮子停不下来 */
+  for (int i = 0; i < 4; i++)
+  {
+    pid_integral[i] = 0.0f;
+    pid_prev_err[i] = 0.0f;
+  }
 }
 
 /**
