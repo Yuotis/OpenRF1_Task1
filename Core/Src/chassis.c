@@ -156,6 +156,31 @@ void chassis_speed_loop(void)
       motor_set_duty(i, (int32_t)duty);
       continue;
     }
+
+    /* 单相编码器轮（C 口）：闭环在转速绝对值上，方向由指令符号决定 */
+    if (i == IDX_RL)
+    {
+      float target = (ref[i] < 0.0f) ? -ref[i] : ref[i];
+      float meas   = encoder_get_speed_mms(i);
+      if (meas < 0.0f) { meas = -meas; }
+      /* 该路正反向计数比例不同（实测约 1.9 倍），按方向补偿 */
+      meas *= (ref[i] >= 0.0f) ? 0.54f : 1.00f;
+
+      float err = target - meas;
+      pid_integral[i] += err * dt;
+      if (pid_integral[i] >  PID_INT_LIMIT) { pid_integral[i] =  PID_INT_LIMIT; }
+      if (pid_integral[i] < 0.0f)           { pid_integral[i] = 0.0f; }
+
+      float out = KP_SPEED * err + KI_SPEED * pid_integral[i];
+      out += target / MAX_SPEED_MM_S * (float)PWM_MAX * FF_SPEED * trim[i];
+      if (out < 0.0f) { out = 0.0f; }
+      if (ref[i] < 0.0f) { out = -out; }
+
+      if (out >  (float)PWM_MAX) { out =  (float)PWM_MAX; }
+      if (out < -(float)PWM_MAX) { out = -(float)PWM_MAX; }
+      motor_set_duty(i, (int32_t)out);
+      continue;
+    }
     float now = encoder_get_speed_mms(i);
     float err = ref[i] - now;
 

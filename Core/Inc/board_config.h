@@ -43,7 +43,7 @@
 /* 每轮是否使用速度闭环（0 = 开环，仅前馈） */
 #define USE_PID_FL  1
 #define USE_PID_FR  1
-#define USE_PID_RL  0     /* C 口编码器只有单相，方向无法判定，用开环 */
+#define USE_PID_RL  1     /* C 口全闭环（TRIM=1） */
 #define USE_PID_RR  1
 
 /* ==================== 轮子 <-> 电机口 映射 ==================== */
@@ -64,7 +64,7 @@
 /* 各轮速度补偿系数（FF 前馈与开环共用）：实测初值，换电机/换电池后重调 */
 #define TRIM_FL  1.10f
 #define TRIM_FR  1.05f
-#define TRIM_RL  3.00f   /* C 口为 5kHz 软件 PWM，按实测重标定 */
+#define TRIM_RL  1.00f   /* 闭环时 TRIM 必须为 1，否则前馈会饱和 */
 #define TRIM_RR  1.15f
 
 /* 横移 / 旋转方向整体翻转（若左移变成右移、左转变成右转，改成 1） */

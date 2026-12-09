@@ -56,6 +56,17 @@ void encoder_init(void)
 
   for (int i = 0; i < 4; i++)
   {
+    /* C 口（TIM3，RL）用中等输入滤波（4），高速时抑制毛刺但保留边沿 */
+    if (enc_htim[i]->Instance == TIM3)
+    {
+      s.IC1Filter = 4U;
+      s.IC2Filter = 4U;
+    }
+    else
+    {
+      s.IC1Filter = 0U;
+      s.IC2Filter = 0U;
+    }
     if (HAL_TIM_Encoder_Init(enc_htim[i], &s) != HAL_OK)
     {
       Error_Handler();
@@ -69,8 +80,8 @@ int32_t encoder_get_count(uint8_t idx)
   int32_t v;
   if (idx >= 4) { return 0; }
   v = (int32_t)(int16_t)__HAL_TIM_GET_COUNTER(enc_htim[idx]);
-  /* B 口（FR）电机与编码器同向反装，读数取负与驱动方向配套 */
-  if (idx == 1) { v = -v; }
+  /* B 口(FR)、C 口(RL) 驱动方向取反过，读数同步取负 */
+  if (idx == 1 || idx == 2) { v = -v; }
   return v;
 }
 

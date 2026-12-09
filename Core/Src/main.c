@@ -345,6 +345,15 @@ static void process_command(char *line)
       printf("[G] done\r\n");
       break;
     }
+    case 'I': case 'i':   /* 诊断：设置 TIM3 输入滤波（0-15） */
+    {
+      int n = atoi(p);
+      if (n < 0) { n = 0; }
+      if (n > 15) { n = 15; }
+      TIM3->CCMR1 = (TIM3->CCMR1 & ~((uint32_t)0xFFU << 4)) | ((uint32_t)n << 4) | ((uint32_t)n << 12);
+      printf("[I] TIM3 filter=%d\r\n", n);
+      break;
+    }
     case 'C': case 'c':   /* 回到底盘模式 */
       direct_mode = 0;
       motor_all_stop();
