@@ -137,6 +137,9 @@ void chassis_tick(void)
  * @brief 100Hz：每轮速度环 PID（仅闭环模式）
  *        err = ref - 实测速度；输出限幅 + 积分限幅（防饱和）
  */
+/* 每轮是否使用速度环：C 口编码器只有一相有效，方向无法解出，改用开环 */
+static const uint8_t use_pid[4] = { 1, 1, 0, 1 };
+
 void chassis_speed_loop(void)
 {
 #if SPEED_LOOP_ENABLE
@@ -144,6 +147,15 @@ void chassis_speed_loop(void)
 
   for (int i = 0; i < 4; i++)
   {
+    /* 开环轮：直接按目标速度给前馈占空比，不用编码器反馈 */
+    if (!use_pid[i])
+    {
+      float duty = ref[i] / MAX_SPEED_MM_S * (float)PWM_MAX * FF_SPEED * trim[i];
+      if (duty >  (float)PWM_MAX) { duty =  (float)PWM_MAX; }
+      if (duty < -(float)PWM_MAX) { duty = -(float)PWM_MAX; }
+      motor_set_duty(i, (int32_t)duty);
+      continue;
+    }
     float now = encoder_get_speed_mms(i);
     float err = ref[i] - now;
 

@@ -52,13 +52,13 @@
 /* 各轮方向校准：某个轮子转反了，把对应项改成 -1 */
 #define DIR_FL   1
 #define DIR_FR   1
-#define DIR_RL   1
+#define DIR_RL   -1     /* C 口驱动极性相反 */
 #define DIR_RR   1
 
 /* 各轮速度补偿系数（FF 前馈与开环共用）：实测初值，换电机/换电池后重调 */
 #define TRIM_FL  1.10f
 #define TRIM_FR  1.05f
-#define TRIM_RL  1.50f   /* C 口这台电机偏弱，临时补偿；换电机后改回 1.0 */
+#define TRIM_RL  2.20f   /* C 口为 5kHz 软件 PWM，转矩偏低，加大补偿 */
 #define TRIM_RR  1.15f
 
 /* 横移 / 旋转方向整体翻转（若左移变成右移、左转变成右转，改成 1） */

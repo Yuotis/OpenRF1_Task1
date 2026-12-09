@@ -23,7 +23,7 @@ TIM_HandleTypeDef htim6;   /* C 口软件 PWM 时基 */
  * TIM1 的互补通道 CH2N/CH3N 在本板子上不出波形（寄存器使能了也没输出），
  * 实测 PB0/PB1 当普通 GPIO 拉电平能正常驱动 C 口电机。
  * 这里用 TIM6 产生 2kHz 中断，做 100 级软件 PWM。 */
-#define SOFT_STEPS   100U
+#define SOFT_STEPS   20U     /* 相位级数：TIM6 100kHz / 20 = 5kHz PWM，5% 分辨率 */
 static volatile uint8_t soft_phase  = 0;
 static volatile uint8_t soft_cmp_a  = 0;   /* PB0 高电平步数 */
 static volatile uint8_t soft_cmp_b  = 0;   /* PB1 高电平步数 */
@@ -59,7 +59,7 @@ typedef struct {
 static const motor_cfg_t motors[4] = {
   { &htim8, M_A_PWM_CH_A, M_A_PWM_CH_B, 0, 0, 0, DIR_FL },  /* FL  CN8   PC6/PC7 */
   { &htim8, M_B_PWM_CH_A, M_B_PWM_CH_B, 0, 0, 0, DIR_FR },  /* FR  CN9   PC8/PC9 */
-  { &htim1, M_C_PWM_CH_A, M_C_PWM_CH_B, 1, 1, 1, DIR_RL },  /* RL  CN10  PB0/PB1 软件PWM */
+  { &htim1, M_C_PWM_CH_A, M_C_PWM_CH_B, 1, 1, 1, DIR_RL },  /* RL  CN10  PB0/PB1 软件 PWM */
   { &htim1, M_D_PWM_CH_A, M_D_PWM_CH_B, 0, 0, 0, DIR_RR },  /* RR  CN11  PA8/PA11 */
 };
 
@@ -127,7 +127,10 @@ void motor_init(void)
   pwm_channel_config(&htim8, TIM_CHANNEL_3);
   pwm_channel_config(&htim8, TIM_CHANNEL_4);
 
-  /* 启动通道：TIM1 的 CH1/CH4 是主输出；CH2/CH3(互补)不启动，C 口改用软件 PWM */
+  /* 关键：只使用互补通道（CCxE=0）时，必须置 OSSR，否则 N 输出被强制关闭 */
+  htim1.Instance->BDTR |= TIM_BDTR_OSSR;
+
+  /* 启动通道：TIM1 CH1/CH4 主输出；CH2/CH3 不用（C 口走软件 PWM，PB0/PB1 已配成 GPIO） */
   pwm_channel_start(&htim1, TIM_CHANNEL_1, 0);   /* PA8  */
   pwm_channel_start(&htim1, TIM_CHANNEL_4, 0);   /* PA11 */
   pwm_channel_start(&htim8, TIM_CHANNEL_1, 0);   /* PC6  */
@@ -135,7 +138,7 @@ void motor_init(void)
   pwm_channel_start(&htim8, TIM_CHANNEL_3, 0);   /* PC8  */
   pwm_channel_start(&htim8, TIM_CHANNEL_4, 0);   /* PC9  */
 
-  /* ---- C 口软件 PWM：PB0/PB1 配成普通推挽输出 + TIM6 2kHz 中断 ---- */
+  /* ---- C 口软件 PWM：PB0/PB1 配成普通推挽输出 + TIM6 100kHz 中断（5kHz PWM）---- */
   {
     GPIO_InitTypeDef g = {0};
     g.Pin   = GPIO_PIN_0 | GPIO_PIN_1;
@@ -149,7 +152,7 @@ void motor_init(void)
     __HAL_RCC_TIM6_CLK_ENABLE();
     htim6.Init.Prescaler         = 17;          /* 36MHz/18 = 2MHz */
     htim6.Init.CounterMode       = TIM_COUNTERMODE_UP;
-    htim6.Init.Period            = 999;         /* 2MHz/1000 = 2kHz */
+    htim6.Init.Period            = 19;          /* 2MHz/20 = 100kHz 中断 */
     htim6.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
     htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
     if (HAL_TIM_Base_Init(&htim6) != HAL_OK) { Error_Handler(); }
@@ -169,7 +172,7 @@ void motor_set_duty(uint8_t idx, int32_t duty)
   if (v >  (int32_t)PWM_MAX) { v =  (int32_t)PWM_MAX; }
   if (v < -(int32_t)PWM_MAX) { v = -(int32_t)PWM_MAX; }
 
-  /* C 口：软件 PWM（PB0/PB1），100 级 */
+  /* C 口：软件 PWM（PB0/PB1），20 级 */
   if (m->is_soft)
   {
     if (v == 0)
@@ -179,6 +182,9 @@ void motor_set_duty(uint8_t idx, int32_t duty)
     }
     else
     {
+      /* 软 PWM 分辨率粗（20 级），小占空比带不动电机，给最小启动补偿 */
+      if (v > 0 && v < 1800) { v = 1800; }
+      if (v < 0 && v > -1800) { v = -1800; }
       int32_t a = ((int32_t)PWM_MAX + v) / 2;
       int32_t b = ((int32_t)PWM_MAX - v) / 2;
       soft_cmp_a = (uint8_t)((a * (int32_t)SOFT_STEPS) / (int32_t)PWM_MAX);
